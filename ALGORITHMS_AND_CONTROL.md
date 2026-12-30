@@ -92,7 +92,7 @@ $$
 Với độ cao tâm quang học $h_c$:
 
 $$
-\phi=\operatorname{atan2}(r_y,r_z),\qquad t=\frac{h_c}{r_y}
+\phi=\mathrm{atan2}(r_y,r_z),\qquad t=\frac{h_c}{r_y}
 $$
 
 Phép chiếu ROS FLU tại vị trí camera, đã bù roll/pitch, chưa xoay pan:
@@ -108,7 +108,7 @@ Riêng chế độ demo ground_plane/hybrid sử dụng hệ X phải, Z tiến 
 Khoảng cách ngang và góc hướng trong hệ demo:
 
 $$
-D=\sqrt{X^2+Z^2},\qquad \psi=\operatorname{atan2}(X,Z)
+D=\sqrt{X^2+Z^2},\qquad \psi=\mathrm{atan2}(X,Z)
 $$
 
 ### 3.3. Phép đo theo kích thước vật (pinhole)
@@ -128,7 +128,7 @@ Trung bình hình học giảm ảnh hưởng khi chiều rộng và chiều cao
 Nếu cả hai phép đo hợp lệ, tính trọng số theo góc hạ:
 
 $$
-\alpha=\operatorname{clip}\left(\frac{\phi-1.5^\circ}{8^\circ-1.5^\circ},0,1\right),\qquad w_p=0.35+0.50\alpha
+\alpha=\mathrm{clip}\left(\frac{\phi-1.5^\circ}{8^\circ-1.5^\circ},0,1\right),\qquad w_p=0.35+0.50\alpha
 $$
 
 $$
@@ -152,7 +152,7 @@ Trong config hiện tại: camera 640 × 480, HFOV 66°, cao 0,163 m, pitch 25°
 `calibrate_camera.py` chạy riêng, lưu YAML; chương trình chính và ROS node không tự hiệu chuẩn. Công thức hiệu chuẩn pitch khi chọn điểm ở gần trung tâm, camera đứng yên và biết khoảng cách ngang D:
 
 $$
-\theta=\operatorname{atan2}(h_c,D)-\arctan\left(\frac{v_b-c_y}{f_y}\right)
+\theta=\mathrm{atan2}(h_c,D)-\arctan\left(\frac{v_b-c_y}{f_y}\right)
 $$
 
 Code pitch dùng trực tiếp v pixel, không khử méo điểm click; giữ mốc gần trục giữa và kiểm tra nhiều khoảng cách. Xem [README.md](README.md) để chạy lệnh chessboard/pitch.
@@ -201,7 +201,7 @@ ID lớp bản tin khác ID YOLO: 0 TRASH, 1 OBSTACLE, 2 PERSON. Chai, nắp, lo
 Sai số lệch tâm (dương khi trái):
 
 $$
-e_x=\operatorname{clip}\left(\frac{W/2-u_c}{W/2},-1,1\right)
+e_x=\mathrm{clip}\left(\frac{W/2-u_c}{W/2},-1,1\right)
 $$
 
 Chiếu hai góc đáy bbox về mặt nước để ước lượng $width_{plane}=\lVert P_L-P_R\rVert_2$. Size không hợp lệ khi range không hợp lệ, phép chiếu lỗi hoặc bbox bị cắt hai bên. Với TRASH có range_valid và size_valid, nếu bề rộng > 0,18 m thì gán OBSTACLE. Đây là bề rộng hình chiếu, không phải phép đo kích thước 3D chính xác.
