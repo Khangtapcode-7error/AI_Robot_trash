@@ -1,0 +1,26 @@
+# =============================================================================
+# Thư viện thống nhất tối ưu cho CẢ PC (Windows/Linux) và Raspberry Pi 5
+# Chạy thuần bằng NCNN (KHÔNG cần cài PyTorch ~2GB, khởi động < 1 giây, ~25-30 FPS)
+#
+# Cài đặt 1 lệnh duy nhất:
+#   pip install -r requirements_pi5.txt
+# =============================================================================
+
+ncnn>=1.0.20240820
+onnxruntime>=1.18.0
+opencv-python>=4.8.0
+numpy>=1.24.0
+pyyaml>=6.0
+pyserial>=3.5
+
+# Tùy chọn thêm (chỉ cài nếu cần):
+# - Nếu dùng chân GPIO trực tiếp trên Pi 5 (không qua ESP32/Arduino):
+#     gpiozero>=2.0
+#     lgpio>=0.2.2
+# - Nếu muốn chạy lại bước export_pi5.py từ best.pt trên PC:
+#     ultralytics>=8.4.0
+#     onnx>=1.16.0
+#     onnxslim>=0.1.30
+#     onnxruntime>=1.18.0
+# - Nếu dùng Raspberry Pi Camera Module (CSI), tạo venv với cờ --system-site-packages
+#   để dùng sẵn python3-picamera2 của hệ điều hành.

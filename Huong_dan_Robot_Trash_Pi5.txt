@@ -1,0 +1,123 @@
+HƯỚNG DẪN ROBOT TRASH TRÊN RASPBERRY PI 5
+========================================
+
+Chạy các lệnh bên dưới từ thư mục chứa config.yaml, requirements_pi5.txt
+và thư mục models. Giữ nguyên cây thư mục khi chép sang Pi.
+
+1. CHUẨN BỊ MÔI TRƯỜNG
+----------------------
+Trên Pi 5, dùng hệ điều hành ARM64. Nếu chạy node ROS 2, cần ROS 2 Jazzy,
+colcon và Python tương thích với rclpy đã cài trên máy.
+
+Tạo môi trường Python trên Pi nếu chưa có. Nếu đã có môi trường chạy
+Camera AI, kích hoạt môi trường đó ở bước tương ứng.
+
+    python3 -m venv --system-site-packages .venv
+    source .venv/bin/activate
+    python -m pip install -r requirements_pi5.txt
+
+Camera CSI trong bản này dùng chương trình rpicam-vid để đọc YUV420.
+Kiểm tra camera đã được hệ điều hành nhận trước khi chạy AI.
+
+    command -v rpicam-vid
+    rpicam-vid --list-cameras
+
+Trên Windows, có thể tạo venv và cài cùng tệp requirements trong PowerShell.
+
+    python -m venv .venv
+    .\.venv\Scripts\python.exe -m pip install -r requirements_pi5.txt
+
+Sử dụng .\.venv\Scripts\python.exe thay cho python trong các ví dụ Windows.
+Backend mặc định là NCNN 640 trên Pi ARM64 và ONNX 640 trên máy x86.
+Để dùng trực tiếp best.pt cần cài Ultralytics và các phụ thuộc của nó.
+
+2. THỬ NHẬN DIỆN ĐỘC LẬP
+------------------------
+Thay video.mp4 và anh.jpg bằng tệp của bạn.
+
+    python run_trash_robot.py --source anh.jpg --no-display --save ket_qua.jpg
+    python run_trash_robot.py --source video.mp4 --no-display --save ket_qua.mp4
+    python run_trash_robot.py --source picam --no-display
+
+Ở chế độ độc lập, dùng --source usb:0 để chọn webcam USB rõ ràng.
+Có thể dùng --source csi:0 để chọn camera CSI số 0, hoặc chỉ định
+một thư mục ảnh và dùng --save với một thư mục kết quả.
+
+Cửa sổ demo video/camera hỗ trợ q hoặc Esc để thoát, p để tạm dừng,
+r để xóa track và m để đổi chế độ đo. Dùng Ctrl+C khi chạy qua SSH
+với --no-display. Để giảm tải suy luận, thử --no-water-zoom.
+
+3. CHẠY CAMERA AI VỚI ROS 2 JAZZY
+---------------------------------
+Nếu workspace của tàu đã build usv_interfaces đúng phiên bản, dùng
+workspace đó. Các message cần có là EnvironmentState, MountPoseState,
+DetectedObject và ShorelineContour.
+
+    source /opt/ros/jazzy/setup.bash
+    source "$HOME/ros2_ws/install/setup.bash"
+    source .venv/bin/activate
+    ros2 interface show usv_interfaces/msg/EnvironmentState
+    python3 ros2_usv_ai/usv_ai_node.py --source picam
+
+Khi cần workspace riêng cho Camera AI, tạo mới như sau. Các lệnh bắt đầu
+từ thư mục gốc của dự án và giả định ros2_ws_camera là workspace mới.
+
+    AI_ROOT="$PWD"
+    source /opt/ros/jazzy/setup.bash
+    mkdir -p "$HOME/ros2_ws_camera/src"
+    cp -R "$AI_ROOT/ros2_usv_ai/usv_interfaces" "$HOME/ros2_ws_camera/src/"
+    cd "$HOME/ros2_ws_camera"
+    colcon build --packages-select usv_interfaces
+    source install/setup.bash
+    cd "$AI_ROOT"
+    source .venv/bin/activate
+    python3 ros2_usv_ai/usv_ai_node.py --source picam
+
+Trong terminal khác, source ROS 2 và cùng bản workspace trước khi xem topic.
+
+    ros2 topic info /usv/env_state
+    ros2 topic echo /usv/env_state --once
+    ros2 topic hz /usv/env_state
+    ros2 topic info /usv/camera_mount_state
+
+Node ROS 2 hiểu picam và chỉ số 0, 1... là camera CSI. Có thể thay picam
+bằng đường dẫn video để thử trên dữ liệu ghi sẵn. Cú pháp usb:0 áp dụng
+cho run_trash_robot.py. Khi camera đã có publisher tư thế, có thể thêm
+--require-mount-sync để báo DEGRADED nếu dữ liệu đến quá trễ. Mặc định
+--rate-hz là 15 cho timer. Tốc độ phát thực tế phụ thuộc thời gian đọc ảnh
+và suy luận. Nếu hệ thống dùng ROS_DOMAIN_ID riêng, dùng cùng giá trị
+cho node AI và workspace của tàu.
+
+4. HIỆU CHUẨN KHI ĐỔI CAMERA HOẶC GIÁ LẮP
+----------------------------------------
+Đo camera_height_m từ tâm ống kính xuống mặt nước và camera_pitch_deg
+từ phương ngang, với góc dương khi chúc xuống. Kiểm tra fov_h_deg hoặc
+fx, fy, cx, cy và dist_coeffs trong config.yaml theo đúng camera và độ
+phân giải sử dụng.
+
+Script hiệu chuẩn có ba chế độ quick, pitch và chessboard. Nó mở cửa sổ
+tương tác và ghi kết quả vào tệp truyền qua --config. Chuẩn bị bản sao
+cấu hình nếu cần lưu kết quả riêng.
+
+    cp config.yaml config_calib.yaml
+    python calibrate_camera.py --mode chessboard --source 0 --board 9x6 --square-m 0.025 --config config_calib.yaml
+    python calibrate_camera.py --mode pitch --source 0 --dist 1.0 --height 0.45 --config config_calib.yaml
+
+Ở script hiệu chuẩn, --source 0 là OpenCV. Nếu dùng --source picam trong
+script này, môi trường cần thêm Picamera2. Chế độ quick dùng vật mẫu biết
+bề rộng và khoảng cách. Cài Ultralytics để chọn hộp tự động với best.pt,
+hoặc dùng --weights "" trong Bash để chọn hộp thủ công.
+
+5. KIỂM TRA KHI GẶP LỖI
+-----------------------
+- Không tìm thấy rpicam-vid hoặc không thấy camera. Kiểm tra chương trình
+  camera, cáp CSI, cổng đang dùng và thử lại với rpicam-vid --list-cameras.
+- Lỗi import rclpy hoặc usv_interfaces. Kiểm tra Python đang dùng, source
+  ROS 2 và overlay đã build đúng kiểu message trước khi chạy node.
+- Không có tọa độ hợp lệ. Xem invalid_reason và is_pan_moving, rồi đối
+  chiếu góc chúi, độ cao, đáy hộp và mặt nạ nước với hình thực tế.
+- Không thấy topic ở máy khác. Kiểm tra ROS_DOMAIN_ID của hai tiến trình,
+  cùng kiểu message và kết nối ROS 2 giữa các máy.
+- Muốn xuất lại model YOLO 640. Cài các gói tùy chọn được ghi trong
+  requirements_pi5.txt rồi chạy python export_pi5.py --sizes 640.
+  Các model 640 và DDRNet đi kèm đủ cho cấu hình hiện tại.
